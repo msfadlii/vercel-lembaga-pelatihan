@@ -1,0 +1,44 @@
+"use client"
+
+import { useMemo, useState } from "react"
+import { Activity, Bookmark, CalendarDays, Check, Download, FileSpreadsheet, FileText, Printer, Users } from "lucide-react"
+
+type Props = { notify: (message: string) => void }
+const reportTypes = [
+  { name: "Data Siswa", icon: Users, description: "Profil, program, angkatan, dan status siswa" },
+  { name: "Kehadiran", icon: Activity, description: "Rekap kehadiran per angkatan" },
+  { name: "Nilai", icon: FileText, description: "Nilai teori dan kompetensi praktik" },
+  { name: "Kelulusan", icon: Check, description: "Status kelulusan dan sertifikat" },
+  { name: "Instruktur", icon: Users, description: "Data instruktur dan masa berlaku" },
+]
+const rows = [
+  { cohort: "GH-12", program: "Ground Handling", students: 12, active: 10, graduated: 2, attendance: 92, score: 86 },
+  { cohort: "GH-13", program: "Ground Handling", students: 18, active: 18, graduated: 0, attendance: 88, score: 82 },
+  { cohort: "AV-08", program: "AVSEC", students: 16, active: 14, graduated: 2, attendance: 95, score: 91 },
+  { cohort: "CG-05", program: "Cargo Handling", students: 14, active: 12, graduated: 2, attendance: 81, score: 84 },
+]
+const money = (value: number) => new Intl.NumberFormat("id-ID").format(value)
+
+export function ReportsPage({ notify }: Props) {
+  const [report, setReport] = useState("Kehadiran")
+  const [program, setProgram] = useState("Semua program")
+  const [cohort, setCohort] = useState("Semua angkatan")
+  const [startDate, setStartDate] = useState("2026-11-01")
+  const [endDate, setEndDate] = useState("2026-11-28")
+  const [applied, setApplied] = useState({ program: "Semua program", cohort: "Semua angkatan" })
+  const [saved, setSaved] = useState<string[]>([])
+  const [printOpen, setPrintOpen] = useState(false)
+  const filtered = useMemo(() => rows.filter((row) => (applied.program === "Semua program" || row.program === applied.program) && (applied.cohort === "Semua angkatan" || row.cohort === applied.cohort)), [applied])
+  const totalStudents = filtered.reduce((sum, row) => sum + row.students, 0)
+  const averageAttendance = filtered.length ? Math.round(filtered.reduce((sum, row) => sum + row.attendance, 0) / filtered.length) : 0
+  const saveFilter = () => { const name = `${report} · ${program === "Semua program" ? "Semua program" : program} · ${cohort === "Semua angkatan" ? "Semua angkatan" : cohort}`; if (!saved.includes(name)) setSaved([...saved, name]); notify("Filter laporan berhasil disimpan.") }
+  return <section className="page-section reports-page">
+    <div className="section-intro"><div><span className="eyebrow">ANALISIS & EKSPOR <i>·</i> LAPORAN</span><h2>Laporan lembaga</h2><p>Pilih laporan dan atur filter untuk melihat ringkasan data pelatihan.</p></div></div>
+    <div className="report-type-grid" role="group" aria-label="Pilih jenis laporan">{reportTypes.map(({ name, icon: Icon, description }) => <button key={name} className={`report-type-card ${report === name ? "selected" : ""}`} onClick={() => setReport(name)} aria-pressed={report === name}><span className="report-type-icon"><Icon/></span><strong>{name}</strong><small>{description}</small></button>)}</div>
+    <div className="panel-card report-filter-card"><div className="report-filter-heading"><div><span className="report-kicker">KONFIGURASI LAPORAN</span><h3>Filter data</h3></div><button className="button-secondary" onClick={saveFilter}><Bookmark/>Simpan filter</button></div><div className="report-filters"><label className="form-field">Program<select value={program} onChange={(event) => setProgram(event.target.value)}><option>Semua program</option><option>Ground Handling</option><option>AVSEC</option><option>Cargo Handling</option></select></label><label className="form-field">Angkatan<select value={cohort} onChange={(event) => setCohort(event.target.value)}><option>Semua angkatan</option>{rows.map((row) => <option key={row.cohort}>{row.cohort}</option>)}</select></label><label className="form-field">Dari tanggal<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)}/></label><label className="form-field">Sampai tanggal<input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)}/></label><button className="button-primary report-apply" onClick={() => { setApplied({ program, cohort }); notify("Laporan diperbarui sesuai filter.") }}><Activity/>Tampilkan</button></div>{saved.length > 0 && <div className="saved-filter-list"><span>FILTER TERSIMPAN</span>{saved.map((item) => <button key={item} onClick={() => { const target = item.split(" · "); setReport(target[0]); setProgram(target[1] === "Semua program" ? target[1] : target[1]); setCohort(target[2]); setApplied({ program: target[1], cohort: target[2] }); notify("Filter tersimpan diterapkan.") }}><Bookmark/>{item}</button>)}</div>}</div>
+    <div className="report-results-heading"><div><span className="report-kicker">HASIL LAPORAN</span><h3>{report} <span>·</span> {new Date(`${startDate}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" })} – {new Date(`${endDate}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}</h3><p>Data simulasi untuk {applied.program === "Semua program" ? "seluruh program" : applied.program}.</p></div><div className="report-actions"><button className="button-secondary" onClick={() => notify("File siap diunduh")}><FileSpreadsheet/>Unduh Excel</button><button className="button-secondary" onClick={() => notify("File siap diunduh")}><Download/>Unduh PDF</button><button className="button-primary" onClick={() => setPrintOpen(true)}><Printer/>Pratinjau cetak</button></div></div>
+    <div className="panel-card report-chart-card"><div className="report-chart-heading"><div><span className="report-chart-icon"><Activity/></span><div><h3>Kehadiran per angkatan</h3><p>Persentase rata-rata kehadiran pada periode terpilih</p></div></div><span className="chart-period"><CalendarDays/>Nov 2026</span></div><div className="bar-chart" role="img" aria-label="Grafik persentase kehadiran per angkatan">{filtered.map((row) => <div className="bar-chart-item" key={row.cohort}><div className="bar-track"><span style={{ height: `${row.attendance}%` }}><b>{row.attendance}%</b></span></div><strong>{row.cohort}</strong><small>{row.program}</small></div>)}</div><div className="chart-axis"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div></div>
+    <div className="panel-card report-table-card"><div className="table-scroll"><table className="data-table"><thead><tr><th>ANGKATAN</th><th>PROGRAM</th><th>JUMLAH SISWA</th><th>SISWA AKTIF</th><th>LULUS</th><th>KEHADIRAN</th><th>RATA-RATA NILAI</th></tr></thead><tbody>{filtered.map((row) => <tr key={row.cohort}><td><span className="cohort-chip">{row.cohort}</span></td><td>{row.program}</td><td>{row.students} siswa</td><td>{row.active}</td><td>{row.graduated}</td><td><strong>{row.attendance}%</strong></td><td>{row.score}</td></tr>)}</tbody><tfoot><tr><td colSpan={2}>TOTAL / RATA-RATA</td><td>{totalStudents} siswa</td><td>{filtered.reduce((sum, row) => sum + row.active, 0)}</td><td>{filtered.reduce((sum, row) => sum + row.graduated, 0)}</td><td>{averageAttendance}%</td><td>{filtered.length ? Math.round(filtered.reduce((sum, row) => sum + row.score, 0) / filtered.length) : 0}</td></tr></tfoot></table>{filtered.length === 0 && <div className="empty-table">Tidak ada data untuk filter yang dipilih.</div>}</div><div className="report-table-note">Menampilkan {filtered.length} angkatan <span>·</span> Data diperbarui 28 Nov 2026</div></div>
+    {printOpen && <div className="overlay" onMouseDown={() => setPrintOpen(false)}><section className="dialog-card report-print-dialog" role="dialog" aria-modal="true" aria-labelledby="print-title" onMouseDown={(event) => event.stopPropagation()}><header className="dialog-heading"><span className="dialog-symbol"><Printer/></span><div><h2 id="print-title">Pratinjau cetak</h2><p>Ringkasan laporan sebelum dicetak.</p></div><button className="icon-action" aria-label="Tutup" onClick={() => setPrintOpen(false)}>×</button></header><div className="print-preview"><span>AIRPORT TRAINING CENTER</span><h3>Laporan {report}</h3><p>Periode {startDate} sampai {endDate}</p><p>{filtered.length} angkatan · {money(totalStudents)} siswa · kehadiran rata-rata {averageAttendance}%</p><table><tbody>{filtered.map((row) => <tr key={row.cohort}><td>{row.cohort} — {row.program}</td><td>{report === "Kehadiran" ? `${row.attendance}% hadir` : `${row.students} siswa`}</td></tr>)}</tbody></table></div><div className="dialog-actions"><button className="button-secondary" onClick={() => setPrintOpen(false)}>Tutup</button><button className="button-primary" onClick={() => { setPrintOpen(false); notify("Pratinjau cetak siap.") }}><Printer/>Cetak laporan</button></div></section></div>}
+  </section>
+}
